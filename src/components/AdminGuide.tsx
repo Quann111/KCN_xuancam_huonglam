@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
-import { BookOpen, Briefcase, Crop, History, Image as ImageIcon, Lock, MapPin, Newspaper, RotateCcw, Save, Search, Type, Upload } from 'lucide-react';
+import { BookOpen, Briefcase, Crop, Eye, History, Monitor, Smartphone, Tablet as TabletIcon, Image as ImageIcon, Lock, MapPin, Newspaper, RotateCcw, Save, Search, Type, Upload } from 'lucide-react';
 
 /* ---------- Drawing helpers: a fixed 800×450 canvas scaled to the column width ---------- */
 const W = 800, H = 450;
@@ -32,6 +32,23 @@ function Figure({ children, notes, caption }: { children: ReactNode; notes: Note
   </figure>;
 }
 
+/** A real screenshot with numbered callouts; note coordinates are in the image's own pixels. */
+function PhotoFigure({ src, width, height, alt, caption, notes }: { src: string; width: number; height: number; alt: string; caption: string; notes: (Note & { label?: string })[] }) {
+  return <figure className="my-5">
+    <div className="relative mx-auto w-full overflow-hidden rounded-lg border border-slate-300 shadow-sm" style={{ maxWidth: width * 1.3 }}>
+      <img src={src} alt={alt} width={width} height={height} className="block h-auto w-full" />
+      <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${width} ${height}`}>
+        <defs><marker id="ah-photo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ef4444" /></marker></defs>
+        {notes.map((m) => <g key={m.n}>
+          <line x1={m.x} y1={m.y} x2={m.tx} y2={m.ty} stroke="#ef4444" strokeWidth="3" markerEnd="url(#ah-photo)" />
+          <circle cx={m.x} cy={m.y} r="13" fill="#ef4444" stroke="#fff" strokeWidth="2" /><text x={m.x} y={m.y + 4.5} textAnchor="middle" fontSize="13" fontWeight="700" fill="#fff">{m.n}</text>
+        </g>)}
+      </svg>
+    </div>
+    <figcaption className="mt-2 text-center text-xs italic text-slate-500">{caption}</figcaption>
+  </figure>;
+}
+
 function Steps({ items }: { items: ReactNode[] }) {
   return <ol className="mt-3 space-y-2">{items.map((t, i) => <li key={i} className="flex gap-3 text-sm leading-relaxed text-slate-700"><span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red-600 text-xs font-bold text-white">{i + 1}</span><span>{t}</span></li>)}</ol>;
 }
@@ -58,7 +75,7 @@ const SECTIONS = [
   ['tuyen-dung', '4. Tuyển dụng'],
   ['chu', '5. Sửa chữ trên trang'],
   ['anh', '6. Thay ảnh trên trang'],
-  ['chon-vung', '7. Chọn vùng hiển thị và nén ảnh'],
+  ['chon-vung', '7. Chọn vùng cho từng màn hình'],
   ['lich-su', '8. Lịch sử chỉnh sửa'],
   ['luu-y', '9. Lưu ý và câu hỏi thường gặp'],
 ] as const;
@@ -77,16 +94,17 @@ export default function AdminGuide({ onOpenTab }: { onOpenTab: (id: string) => v
 
       <H2 id="bat-dau">1. Đăng nhập và cấp quyền vị trí</H2>
       <p className="text-sm text-slate-700">Mỗi thay đổi đều được ghi lại kèm tài khoản, thời gian, địa chỉ IP và vị trí máy. Vì vậy trình duyệt <b>bắt buộc</b> phải cho phép lấy vị trí thì mới mở được các tab chỉnh sửa.</p>
-      <Figure caption="Hình 1 – Màn hình xin quyền vị trí sau khi đăng nhập" notes={[{ n: 1, x: 90, y: 110, tx: 366, ty: 98 }, { n: 2, x: 600, y: 330, tx: 404, ty: 292 }]}>
-        <div className="h-full bg-slate-100">
-          <div className="absolute left-[150px] top-[8px] w-[260px] rounded-md border border-slate-300 bg-white p-3 text-[10px] shadow-lg"><b>localhost muốn</b><div className="mt-1 flex items-center gap-1"><MapPin className="h-3 w-3" />Biết vị trí của bạn</div><div className="mt-2 flex justify-end gap-2"><span className="rounded border px-2 py-0.5">Chặn</span><span className="rounded bg-blue-600 px-2 py-0.5 text-white">Cho phép</span></div></div>
-          <div className="absolute left-[250px] top-[130px] w-[300px] rounded-lg border border-slate-200 bg-white p-5 text-center"><MapPin className="mx-auto h-7 w-7 text-cyan-600" /><div className="mt-1 text-sm font-bold">Cần cấp quyền vị trí</div><div className="mt-2 text-[9px] text-slate-500">Mọi chỉnh sửa được lưu vào Lịch sử kèm thời gian, tài khoản, IP và vị trí máy.</div><div className="mt-3"><Btn>Thử lại</Btn></div></div>
-        </div>
-      </Figure>
-      <Steps items={[
-        <>Đăng nhập bằng email và mật khẩu quản trị. Khi trình duyệt hiện hộp thoại vị trí, bấm <b>Cho phép</b> (Allow).</>,
-        <>Nếu lỡ bấm Chặn: bấm biểu tượng <b>ổ khóa</b> cạnh thanh địa chỉ, chọn <b>Vị trí</b>, chọn <b>Cho phép</b>, rồi bấm <b>Thử lại</b>.</>,
+      <PhotoFigure src={`${import.meta.env.BASE_URL}admin-guide/chrome-cho-phep-vi-tri.png`} width={463} height={385} alt="Hộp thoại Chrome hỏi quyền vị trí" caption="Hình 1 – Hộp thoại Chrome xin quyền vị trí (ảnh chụp thật)" notes={[
+        { n: 1, x: 40, y: 110, tx: 150, ty: 54, label: 'Biểu tượng vị trí' },
+        { n: 2, x: 430, y: 183, tx: 378, ty: 183, label: 'Chọn dòng này' },
+        { n: 3, x: 430, y: 275, tx: 378, ty: 275, label: 'Không chọn' },
       ]} />
+      <Steps items={[
+        <>Đăng nhập bằng email và mật khẩu quản trị. Chrome hiện hộp thoại <b>“… wants to Know your location”</b> ngay dưới thanh địa chỉ. Nếu hộp thoại không tự hiện, bấm biểu tượng <b>Use your location?</b> ở đầu thanh địa chỉ để mở lại.</>,
+        <>Bấm <b>Allow while visiting the site</b> (Cho phép khi truy cập trang web). Chrome sẽ nhớ lựa chọn, lần sau không hỏi lại. Chọn <b>Allow this time</b> cũng được, nhưng lần sau Chrome sẽ hỏi lại.</>,
+        <><b>Không bấm Never allow</b> (Không bao giờ cho phép), nếu không sẽ không mở được các tab chỉnh sửa. Nếu lỡ bấm: bấm biểu tượng bên trái thanh địa chỉ, bật lại <b>Vị trí</b> (Location), rồi bấm <b>Thử lại</b> trên trang admin.</>,
+      ]} />
+      <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">Nếu chưa cho phép, các tab Tin tức, Tuyển dụng, Chữ và Ảnh sẽ hiện màn hình <b>“Cần cấp quyền vị trí”</b> thay cho nội dung. Tab Lịch sử và Hướng dẫn vẫn xem được bình thường.</p>
 
       <H2 id="tab">2. Các tab quản trị</H2>
       <Figure caption="Hình 2 – Thanh tab luôn nằm trên cùng khi cuộn trang" notes={[{ n: 1, x: 50, y: 150, tx: 50, ty: 96 }, { n: 2, x: 155, y: 150, tx: 155, ty: 96 }, { n: 3, x: 274, y: 150, tx: 274, ty: 96 }, { n: 4, x: 399, y: 150, tx: 399, ty: 96 }, { n: 5, x: 505, y: 150, tx: 505, ty: 96 }, { n: 6, x: 602, y: 150, tx: 602, ty: 96 }, { n: 7, x: 740, y: 120, tx: 753, ty: 58 }]}>
@@ -130,30 +148,47 @@ export default function AdminGuide({ onOpenTab }: { onOpenTab: (id: string) => v
       ]} />
 
       <H2 id="anh">6. Thay ảnh trên trang</H2>
-      <Figure caption="Hình 5 – Tab Ảnh trên trang: mỗi ô là một vị trí ảnh cố định" notes={[{ n: 1, x: 120, y: 395, tx: 75, ty: 306 }, { n: 2, x: 250, y: 395, tx: 170, ty: 306 }, { n: 3, x: 330, y: 395, tx: 252, ty: 306 }, { n: 4, x: 330, y: 150, tx: 236, ty: 183 }]}>
+      <p className="text-sm text-slate-700">Mỗi vị trí ảnh có <b>3 ảnh riêng</b> cho 3 loại màn hình: <b>Máy tính</b> (từ 1024px), <b>Máy tính bảng</b> (768–1023px) và <b>Điện thoại</b> (dưới 768px). Website tự chọn đúng ảnh theo màn hình người xem. Ví dụ ảnh slider trên máy tính là khung ngang 16:9, còn trên điện thoại là khung dọc, nên cần chọn vùng khác nhau.</p>
+      <Figure caption="Hình 5 – Tab Ảnh trên trang: mỗi ô hiện 3 ảnh xem trước cho máy tính, máy tính bảng, điện thoại" notes={[{ n: 1, x: 120, y: 410, tx: 84, ty: 354 }, { n: 2, x: 250, y: 410, tx: 182, ty: 354 }, { n: 3, x: 330, y: 410, tx: 252, ty: 354 }, { n: 4, x: 330, y: 150, tx: 200, ty: 232 }]}>
         <Chrome active={3}><Card>
           <div className="text-[12px] font-bold">Ảnh trên trang</div>
-          <div className="mt-2 grid grid-cols-3 gap-3">{[['Trang chủ – Ảnh slider 1', '16:9', 160, true], ['Trang chủ – Tầm nhìn', '1:1', 100, false], ['Trang chủ – Quy hoạch', '4:5', 260, false]].map(([l, r, hue, changed]) => <div key={l as string} className="rounded border p-2"><div className="flex justify-between text-[9px] font-semibold"><span>{l as string}</span><span className="rounded bg-slate-100 px-1 text-slate-500">Khung {r as string}</span></div><div className="mt-1.5"><Thumb hue={hue as number} /></div><div className="mt-1 text-[8px] text-slate-400">{changed ? 'Đang dùng ảnh đã thay' : 'Đang dùng ảnh mặc định'}</div><div className="mt-1.5 flex gap-1"><Btn className="flex-1"><Upload className="h-3 w-3" />Thay ảnh</Btn><Btn solid={false} className="flex-1"><Crop className="h-3 w-3" />Chọn vùng</Btn>{changed && <span className="rounded border px-1.5 py-1"><RotateCcw className="h-3 w-3" /></span>}</div></div>)}</div>
+          <div className="mt-2 grid grid-cols-3 gap-3">{([['Trang chủ – Ảnh slider 1', 160, true, [1.78, 0.75, 0.47]], ['Trang chủ – Tầm nhìn', 100, false, [1, 1, 1]], ['Trang chủ – Quy hoạch', 260, false, [0.8, 0.8, 0.8]]] as const).map(([l, hue, changed, r]) => <div key={l} className="rounded border p-2"><div className="text-[9px] font-semibold">{l}</div>
+            <div className="mt-1.5 flex h-[118px] items-end justify-center gap-1.5 rounded bg-slate-100 p-1.5">{(['Máy tính', 'Bảng', 'Đ.thoại'] as const).map((d, i) => { const h = i === 0 ? 58 : 82; return <div key={d} className="flex flex-col items-center gap-0.5"><div className="rounded-sm border-2 border-slate-700" style={{ height: h, width: Math.min(h * r[i], 90), background: `linear-gradient(135deg,hsl(${hue} 55% 45%),hsl(${hue + 50} 60% 60%))` }} /><span className={`text-[7px] font-semibold ${changed ? 'text-cyan-700' : 'text-slate-400'}`}>{d}</span></div>; })}</div>
+            <div className="mt-1 text-[8px] text-slate-400">{changed ? 'Đang dùng ảnh đã thay' : 'Đang dùng ảnh mặc định'}</div><div className="mt-1.5 flex gap-1"><Btn className="flex-1"><Upload className="h-3 w-3" />Thay ảnh</Btn><Btn solid={false} className="flex-1"><Crop className="h-3 w-3" />Chọn vùng</Btn>{changed && <span className="rounded border px-1.5 py-1"><RotateCcw className="h-3 w-3" /></span>}</div></div>)}</div>
         </Card></Chrome>
       </Figure>
       <Steps items={[
-        <><b>Thay ảnh</b>: chọn ảnh từ máy (tối đa 25MB). Cửa sổ chọn vùng hiển thị sẽ mở ra (xem mục 7).</>,
-        <><b>Chọn vùng</b>: chỉnh lại phần ảnh được hiển thị của ảnh đang dùng, không cần tải ảnh mới.</>,
-        <><b>↺ Khôi phục</b>: quay về ảnh gốc của website. Nút này chỉ hiện khi ảnh đã được thay. File ảnh cũ trên máy chủ được xóa để tiết kiệm dung lượng.</>,
-        <>Nhãn <b>Khung 16:9, 1:1…</b> là tỉ lệ khung ảnh trên website. Ảnh mới luôn được cắt đúng tỉ lệ này nên bố cục không bị lệch.</>,
+        <><b>Thay ảnh</b>: chọn ảnh mới từ máy (tối đa 25MB). Cửa sổ chọn vùng mở ra để bạn chỉnh cho cả 3 loại màn hình (xem mục 7).</>,
+        <><b>Chọn vùng</b>: chỉnh lại vùng hiển thị của ảnh đang dùng mà không cần tải ảnh mới. Hệ thống giữ sẵn một bản ảnh gốc đã nén, nên chọn lại vùng không làm ảnh kém nét.</>,
+        <><b>↺ Khôi phục</b>: quay về ảnh mặc định của website cho <b>cả 3 loại màn hình</b>. Các file đã tải lên bị xóa khỏi máy chủ.</>,
+        <>3 ảnh nhỏ là bản xem trước cho máy tính, máy tính bảng và điện thoại. Chữ màu xanh nghĩa là loại màn hình đó đang dùng ảnh đã thay.</>,
       ]} />
 
-      <H2 id="chon-vung">7. Chọn vùng hiển thị và nén ảnh</H2>
-      <Figure caption="Hình 6 – Cửa sổ chọn vùng: kéo để di chuyển, trượt để phóng to" notes={[{ n: 1, x: 90, y: 150, tx: 330, ty: 237 }, { n: 2, x: 90, y: 300, tx: 300, ty: 336 }, { n: 3, x: 90, y: 390, tx: 230, ty: 356 }, { n: 4, x: 740, y: 330, tx: 620, ty: 384 }]}>
-        <div className="flex h-full items-center justify-center bg-black/60"><div className="w-[460px] rounded-lg bg-white p-4"><div className="text-[11px] font-bold">Chọn vùng hiển thị – Trang chủ – Ảnh slider 1</div><div className="mt-1 text-[9px] text-slate-500">Kéo ảnh để chọn vùng hiển thị, dùng thanh trượt để phóng to.</div><div className="relative mt-2 h-[200px] overflow-hidden rounded"><div className="absolute -left-10 -top-6 h-[260px] w-[520px]" style={{ background: 'linear-gradient(135deg,hsl(160 55% 40%),hsl(210 60% 60%))' }} /><div className="absolute inset-0 flex items-center justify-center text-3xl text-white/80">✥</div></div><div className="mt-2 flex items-center gap-2 text-[9px] font-semibold">Phóng to<div className="h-1 flex-1 rounded bg-cyan-200"><div className="h-1 w-1/3 rounded bg-cyan-600" /></div></div><div className="mt-1.5 text-[8px] text-slate-500">Gốc: 4000×2250, 6.2MB → Lưu: rộng 2560px, định dạng WebP (nén tự động)</div><div className="mt-2 flex justify-end gap-2"><span className="rounded border px-2 py-1 text-[9px]">Hủy</span><Btn>Dùng ảnh này</Btn></div></div></div>
+      <H2 id="chon-vung">7. Chọn vùng hiển thị cho từng loại màn hình</H2>
+      <Figure caption="Hình 6 – Cửa sổ chọn vùng: mỗi tab là một loại màn hình, có xem trước ngay bên dưới" notes={[{ n: 1, x: 60, y: 60, tx: 220, ty: 92 }, { n: 2, x: 60, y: 200, tx: 385, ty: 180 }, { n: 3, x: 60, y: 300, tx: 430, ty: 276 }, { n: 4, x: 760, y: 150, tx: 653, ty: 94 }, { n: 5, x: 760, y: 330, tx: 461, ty: 335 }, { n: 6, x: 760, y: 420, tx: 658, ty: 403 }]}>
+        <div className="flex h-full items-center justify-center bg-black/60"><div className="w-[600px] rounded-lg bg-white p-3">
+          <div className="text-[11px] font-bold">Chọn vùng hiển thị – Trang chủ – Ảnh slider 1</div>
+          <div className="mt-1.5 flex items-center gap-3 border-b text-[9px] font-bold"><span className="flex items-center gap-1 border-b-2 border-transparent pb-1 text-slate-500"><Monitor className="h-3 w-3" />Máy tính</span><span className="flex items-center gap-1 border-b-2 border-transparent pb-1 text-slate-500"><TabletIcon className="h-3 w-3" />Máy tính bảng</span><span className="flex items-center gap-1 border-b-2 border-cyan-600 pb-1 text-cyan-700"><Smartphone className="h-3 w-3" />Điện thoại</span><span className="ml-auto mb-1 flex items-center gap-1 rounded border border-cyan-600 px-2 py-0.5 text-cyan-700"><Eye className="h-3 w-3" />Xem thử</span></div>
+          <div className="mt-2 flex justify-center"><div className="relative h-[150px] w-[72px] overflow-hidden rounded" style={{ background: 'linear-gradient(135deg,hsl(160 55% 40%),hsl(210 60% 60%))' }}><div className="absolute inset-0 flex items-center justify-center text-xl text-white/80">✥</div></div></div>
+          <div className="mx-auto mt-1.5 flex w-[260px] items-center gap-2 text-[9px] font-semibold">Phóng to<div className="h-1 flex-1 rounded bg-cyan-200"><div className="h-1 w-1/4 rounded bg-cyan-600" /></div></div>
+          <div className="mt-1 text-center text-[8px] text-slate-500">Điện thoại · khung 1:2.11 · Gốc 3850×2152 → lưu 828×1748px WebP</div>
+          <div className="mt-2 flex items-end justify-center gap-4 border-t pt-2">
+            <div className="flex flex-col items-center"><div className="h-[52px] w-[92px] rounded-t border-[3px] border-b-[5px] border-slate-800" style={{ background: 'linear-gradient(135deg,hsl(160 55% 40%),hsl(210 60% 60%))' }} /><div className="h-1 w-[104px] rounded-b bg-slate-400" /></div>
+            <div className="h-[66px] w-[50px] rounded-md border-[3px] border-slate-800" style={{ background: 'linear-gradient(135deg,hsl(170 55% 40%),hsl(220 60% 60%))' }} />
+            <div className="h-[62px] w-[30px] rounded-lg border-[3px] border-slate-800 ring-2 ring-cyan-500 ring-offset-1" style={{ background: 'linear-gradient(135deg,hsl(150 55% 40%),hsl(200 60% 60%))' }} />
+          </div>
+          <div className="mt-2 flex items-center justify-end gap-2"><span className="mr-auto text-[8px] text-slate-400">Sẽ lưu 3 ảnh riêng</span><span className="rounded border px-2 py-1 text-[9px]">Hủy</span><Btn>Lưu ảnh</Btn></div>
+        </div></div>
       </Figure>
       <Steps items={[
-        <>Bấm giữ và <b>kéo ảnh</b> để đưa phần muốn hiển thị vào khung. Khung có đúng tỉ lệ như trên website.</>,
-        <>Kéo <b>thanh Phóng to</b> để lấy cận cảnh hơn.</>,
-        <>Dòng thông tin cho biết kích thước gốc và kích thước sẽ lưu. Ảnh tự thu nhỏ và chuyển sang WebP, thường nhẹ hơn 5–10 lần (ví dụ 2MB còn khoảng 280KB).</>,
-        <>Bấm <b>Dùng ảnh này</b>. Ảnh được tải lên, ảnh cũ bị xóa khỏi máy chủ và website cập nhật ngay.</>,
+        <>Chọn tab <b>Máy tính</b>, <b>Máy tính bảng</b> hoặc <b>Điện thoại</b>. Khung chỉnh có đúng tỉ lệ ảnh trên loại màn hình đó. Mỗi tab giữ vùng chọn riêng, không ảnh hưởng tab khác.</>,
+        <>Bấm giữ và <b>kéo ảnh</b> để đưa phần muốn hiển thị vào khung. Các đường lưới chia ba giúp căn bố cục.</>,
+        <>Kéo thanh <b>Phóng to</b> để lấy cận cảnh. Dòng bên dưới cho biết kích thước sẽ lưu; nếu thấy <b>⚠ ảnh hơi nhỏ</b> thì nên dùng ảnh gốc lớn hơn để không bị mờ.</>,
+        <>Bấm <b>Xem thử</b> để xem cùng lúc ảnh trên máy tính, máy tính bảng và điện thoại ở cỡ lớn. Bấm vào một thiết bị để quay lại chỉnh thiết bị đó.</>,
+        <>Phần <b>Xem trước</b> cập nhật ngay khi bạn kéo. Muốn dùng một ảnh hoàn toàn khác cho riêng một loại màn hình (ví dụ ảnh dọc cho điện thoại), bấm <b>“Dùng ảnh khác cho …”</b>. Thiết bị đó sẽ có chấm cam trên tab. Bấm “Quay lại ảnh chung” để bỏ.</>,
+        <>Bấm <b>Lưu ảnh</b>. Hệ thống nén từng ảnh sang WebP theo đúng cỡ của từng màn hình (máy tính tối đa 2560px, máy tính bảng 1200px, điện thoại 828px), tải lên, xóa file cũ, và website cập nhật ngay.</>,
       ]} />
-      <p className="rounded-md bg-cyan-50 p-3 text-sm text-cyan-900">Logo không cắt khung: ảnh giữ nguyên tỉ lệ và chỉ được thu nhỏ. Nên dùng ảnh PNG nền trong suốt.</p>
+      <p className="rounded-md bg-cyan-50 p-3 text-sm text-cyan-900"><b>Mẹo:</b> Muốn kiểm tra trên web thật, mở website rồi thu hẹp cửa sổ trình duyệt hoặc mở bằng điện thoại. Ảnh đổi theo độ rộng màn hình. Logo không chia theo màn hình: ảnh giữ nguyên tỉ lệ, chỉ thu nhỏ và nén, nên dùng PNG nền trong suốt.</p>
 
       <H2 id="lich-su">8. Lịch sử chỉnh sửa</H2>
       <Figure caption="Hình 7 – Tab Lịch sử: mỗi dòng là một thay đổi" notes={[{ n: 1, x: 60, y: 320, tx: 75, ty: 228 }, { n: 2, x: 200, y: 320, tx: 185, ty: 228 }, { n: 3, x: 330, y: 320, tx: 290, ty: 228 }, { n: 4, x: 480, y: 320, tx: 420, ty: 240 }, { n: 5, x: 620, y: 320, tx: 643, ty: 228 }, { n: 6, x: 750, y: 320, tx: 731, ty: 228 }, { n: 7, x: 600, y: 110, tx: 330, ty: 128 }]}>

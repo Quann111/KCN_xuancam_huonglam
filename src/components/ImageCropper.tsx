@@ -1,91 +1,197 @@
-import { PointerEvent, useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { ChangeEvent, HTMLAttributes, PointerEvent, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { Eye, ImagePlus, Monitor, Smartphone, Tablet, X } from 'lucide-react';
+import { Device, DEVICES, ImageSlot } from '../lib/site-content';
 
+export type CropResult = { device: Device; blob: Blob };
 type Props = {
-  file: File;
-  /** width/height of the frame on the site; null = no crop (keep whole image) */
-  aspect: number | null;
-  maxWidth: number;
-  title: string;
+  slot: ImageSlot;
+  /** Image every device starts from (new upload, or the stored original when re-cropping). */
+  file: Blob;
+  /** true when `file` is a new upload that should also be kept as the re-crop original */
+  isNewSource: boolean;
   onCancel: () => void;
-  onDone: (blob: Blob) => void;
+  onDone: (results: CropResult[], source: Blob | null) => void;
 };
 
-const QUALITY = 0.82;
+const QUALITY = 0.78;
+/** The kept original is only used for re-cropping, so it is stored smaller and more compressed. */
+const SOURCE_MAX = 2560;
+const SOURCE_QUALITY = 0.7;
+const ICONS: Record<Device, typeof Monitor> = { pc: Monitor, tablet: Tablet, mobile: Smartphone };
 
-/** Crop (drag + zoom inside the site's frame ratio), then resize and encode to WebP. */
-export default function ImageCropper({ file, aspect, maxWidth, title, onCancel, onDone }: Props) {
-  const [img, setImg] = useState<HTMLImageElement | null>(null);
-  const [frame, setFrame] = useState({ w: 0, h: 0 });
-  const [zoom, setZoom] = useState(1);
-  const [pos, setPos] = useState({ x: 0, y: 0 });
+type Loaded = { el: HTMLImageElement; url: string; blob: Blob };
+/** Crop kept resolution-independent: zoom (1 = just covers the frame) and centre point (0..1). */
+type Crop = { zoom: number; cx: number; cy: number };
+type DeviceState = { image: Loaded | null; crop: Crop };
+
+function loadImage(blob: Blob): Promise<Loaded> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob);
+    const el = new Image();
+    el.onload = () => resolve({ el, url, blob });
+    el.onerror = () => reject(new Error('Không đọc được ảnh'));
+    el.src = url;
+  });
+}
+
+/** Source rectangle (in image pixels) for a crop at a given frame ratio. */
+function cropRect(img: HTMLImageElement, aspect: number, c: Crop) {
+  const nw = img.naturalWidth, nh = img.naturalHeight;
+  const sw0 = Math.min(nw, nh * aspect);
+  const sw = sw0 / c.zoom, sh = sw / aspect;
+  const sx = Math.min(nw - sw, Math.max(0, c.cx * nw - sw / 2));
+  const sy = Math.min(nh - sh, Math.max(0, c.cy * nh - sh / 2));
+  return { sx, sy, sw, sh };
+}
+
+/** A box of the given width showing the crop, drawn with CSS background (live, no canvas). */
+function CropView({ img, aspect, crop, width, className = '', children, ...handlers }: { img: HTMLImageElement; aspect: number; crop: Crop; width: number; className?: string; children?: ReactNode } & HTMLAttributes<HTMLDivElement>) {
+  const { sx, sy, sw } = cropRect(img, aspect, crop);
+  const k = width / sw;
+  return <div {...handlers} className={`relative overflow-hidden ${className}`} style={{ width, height: width / aspect, backgroundImage: `url(${img.src})`, backgroundRepeat: 'no-repeat', backgroundSize: `${img.naturalWidth * k}px ${img.naturalHeight * k}px`, backgroundPosition: `${-sx * k}px ${-sy * k}px` }}>{children}</div>;
+}
+
+async function encode(img: HTMLImageElement, rect: { sx: number; sy: number; sw: number; sh: number }, maxWidth: number, quality = QUALITY) {
+  const outW = Math.round(Math.min(maxWidth, rect.sw));
+  const outH = Math.round(outW * rect.sh / rect.sw);
+  const canvas = document.createElement('canvas');
+  canvas.width = outW; canvas.height = outH;
+  const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, outW, outH);
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/webp', quality));
+  if (!blob) throw new Error('Trình duyệt không nén được ảnh');
+  return blob;
+}
+
+/** Per-device crop (PC / tablet / phone), each with its own area and optionally its own photo, with live previews. */
+export default function ImageCropper({ slot, file, isNewSource, onCancel, onDone }: Props) {
+  const devices = slot.aspect ? DEVICES : DEVICES.filter((d) => d.id === 'pc');
+  const [base, setBase] = useState<Loaded | null>(null);
+  const [state, setState] = useState<Record<Device, DeviceState>>(() => ({ pc: { image: null, crop: { zoom: 1, cx: 0.5, cy: 0.5 } }, tablet: { image: null, crop: { zoom: 1, cx: 0.5, cy: 0.5 } }, mobile: { image: null, crop: { zoom: 1, cx: 0.5, cy: 0.5 } } }));
+  const [active, setActive] = useState<Device>('pc');
+  const [previewAll, setPreviewAll] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [info, setInfo] = useState('');
-  const frameRef = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
+  const [error, setError] = useState('');
+  const [frameW, setFrameW] = useState(600);
+  const area = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number; crop: Crop } | null>(null);
 
-  useEffect(() => {
-    const url = URL.createObjectURL(file);
-    const image = new Image();
-    image.onload = () => setImg(image);
-    image.src = url;
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+  useEffect(() => { let alive = true; loadImage(file).then((l) => alive && setBase(l), (e) => setError(e.message)); return () => { alive = false; }; }, [file]);
+  useEffect(() => () => { if (base) URL.revokeObjectURL(base.url); }, [base]);
 
-  const ratio = aspect ?? (img ? img.naturalWidth / img.naturalHeight : 16 / 9);
+  const imgFor = (d: Device) => state[d].image?.el ?? base?.el ?? null;
+  const aspectFor = (d: Device) => slot.aspect?.[d] ?? (base ? base.el.naturalWidth / base.el.naturalHeight : 16 / 9);
+
+  // Fit the editing frame inside the dialog: limited by width and by ~52% of screen height.
   useEffect(() => {
-    const measure = () => { const w = frameRef.current?.clientWidth ?? 0; setFrame({ w, h: w / ratio }); };
+    const measure = () => { const w = area.current?.clientWidth ?? 600; setFrameW(Math.max(120, Math.min(w, window.innerHeight * 0.52 * aspectFor(active)))); };
     measure(); window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  }, [ratio, img]);
+  }, [active, base]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Scale so the image just covers the frame at zoom=1.
-  const baseScale = img && frame.w ? Math.max(frame.w / img.naturalWidth, frame.h / img.naturalHeight) : 1;
-  const scale = baseScale * zoom;
-  const dispW = (img?.naturalWidth ?? 0) * scale;
-  const dispH = (img?.naturalHeight ?? 0) * scale;
-  const clamp = (p: { x: number; y: number }) => ({ x: Math.min(0, Math.max(frame.w - dispW, p.x)), y: Math.min(0, Math.max(frame.h - dispH, p.y)) });
+  const setCrop = (d: Device, crop: Crop) => setState((s) => ({ ...s, [d]: { ...s[d], crop } }));
+  const img = imgFor(active);
+  const aspect = aspectFor(active);
+  const crop = state[active].crop;
 
-  // Center whenever image/frame/zoom changes keep it in bounds.
-  useEffect(() => { setPos((p) => clamp(p.x === 0 && p.y === 0 && zoom === 1 ? { x: (frame.w - dispW) / 2, y: (frame.h - dispH) / 2 } : p)); }, [frame.w, frame.h, img]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setPos((p) => clamp(p)); }, [zoom]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const onDown = (e: PointerEvent) => { if (!aspect) return; (e.target as Element).setPointerCapture(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, px: pos.x, py: pos.y }; };
-  const onMove = (e: PointerEvent) => { const d = drag.current; if (!d) return; setPos(clamp({ x: d.px + e.clientX - d.x, y: d.py + e.clientY - d.y })); };
+  const onDown = (e: PointerEvent<HTMLDivElement>) => { if (!slot.aspect) return; e.currentTarget.setPointerCapture(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, crop }; };
+  const onMove = (e: PointerEvent<HTMLDivElement>) => {
+    const d = drag.current; if (!d || !img) return;
+    const { sw } = cropRect(img, aspect, d.crop);
+    const perPx = sw / frameW; // image pixels per screen pixel
+    const r0 = cropRect(img, aspect, d.crop);
+    const cx = (r0.sx + r0.sw / 2 - (e.clientX - d.x) * perPx) / img.naturalWidth;
+    const cy = (r0.sy + r0.sh / 2 - (e.clientY - d.y) * perPx) / img.naturalHeight;
+    const next = cropRect(img, aspect, { ...d.crop, cx, cy }); // clamp to image bounds
+    setCrop(active, { ...d.crop, cx: (next.sx + next.sw / 2) / img.naturalWidth, cy: (next.sy + next.sh / 2) / img.naturalHeight });
+  };
   const onUp = () => { drag.current = null; };
 
+  const replaceForDevice = async (e: ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0]; e.target.value = '';
+    if (!f) return;
+    try { const l = await loadImage(f); setState((s) => ({ ...s, [active]: { image: l, crop: { zoom: 1, cx: 0.5, cy: 0.5 } } })); } catch (err) { setError((err as Error).message); }
+  };
+  const useBaseForDevice = () => setState((s) => ({ ...s, [active]: { image: null, crop: { zoom: 1, cx: 0.5, cy: 0.5 } } }));
+
+  const outInfo = useMemo(() => {
+    if (!img) return '';
+    const { sw } = cropRect(img, aspect, crop);
+    const w = Math.round(Math.min(slot.maxWidth[active], sw));
+    return `Gốc ${img.naturalWidth}×${img.naturalHeight} → lưu ${w}×${Math.round(w / aspect)}px WebP${sw < slot.maxWidth[active] * 0.6 ? ' · ⚠ ảnh hơi nhỏ, có thể bị mờ' : ''}`;
+  }, [img, aspect, crop, active, slot.maxWidth]);
+
   const confirm = async () => {
-    if (!img) return;
-    setBusy(true);
-    const sx = -pos.x / scale, sy = -pos.y / scale, sw = frame.w / scale, sh = frame.h / scale;
-    const outW = Math.round(Math.min(maxWidth, sw));
-    const outH = Math.round(outW / (sw / sh));
-    const canvas = document.createElement('canvas');
-    canvas.width = outW; canvas.height = outH;
-    const ctx = canvas.getContext('2d')!;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/webp', QUALITY));
+    if (!base) return;
+    setBusy(true); setError('');
+    try {
+      const results: CropResult[] = [];
+      for (const d of devices) {
+        const im = imgFor(d.id)!;
+        results.push({ device: d.id, blob: await encode(im, cropRect(im, aspectFor(d.id), state[d.id].crop), slot.maxWidth[d.id]) });
+      }
+      let source: Blob | null = null;
+      if (isNewSource && slot.aspect) {
+        const r = { sx: 0, sy: 0, sw: base.el.naturalWidth, sh: base.el.naturalHeight };
+        source = await encode(base.el, r, SOURCE_MAX, SOURCE_QUALITY);
+      }
+      onDone(results, source);
+    } catch (err) { setError((err as Error).message); }
     setBusy(false);
-    if (!blob) { setInfo('Trình duyệt không nén được ảnh.'); return; }
-    onDone(blob);
   };
 
-  const outW = img ? Math.round(Math.min(maxWidth, frame.w / scale)) : 0;
+  const previewWidths: Record<Device, number> = { pc: 220, tablet: 120, mobile: 70 };
 
-  return <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4" role="dialog" aria-modal="true">
-    <div className="w-full max-w-3xl rounded-lg bg-white p-5 shadow-xl">
-      <div className="flex items-center justify-between"><h3 className="font-bold">{title}</h3><button type="button" onClick={onCancel} title="Đóng" className="p-1 text-slate-500"><X className="w-5 h-5" /></button></div>
-      <p className="mt-1 text-sm text-slate-500">{aspect ? 'Kéo ảnh để chọn vùng hiển thị, dùng thanh trượt để phóng to. Khung này đúng tỉ lệ trên website.' : 'Ảnh giữ nguyên tỉ lệ, chỉ được thu nhỏ và nén.'}</p>
-      <div ref={frameRef} className="relative mx-auto mt-4 w-full overflow-hidden rounded bg-slate-200 touch-none select-none" style={{ maxWidth: `calc(60vh * ${ratio})`, height: frame.h || 300, cursor: aspect ? 'grab' : 'default' }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
-        {img && <img src={img.src} alt="" draggable={false} className="absolute max-w-none pointer-events-none" style={{ left: pos.x, top: pos.y, width: dispW, height: dispH }} />}
+  return <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-3 md:items-center" role="dialog" aria-modal="true">
+    <div className="w-full max-w-4xl rounded-lg bg-white p-4 shadow-xl md:p-5">
+      <div className="flex items-center justify-between"><h3 className="font-bold">Chọn vùng hiển thị – {slot.label}</h3><button type="button" onClick={onCancel} title="Đóng" className="p-1 text-slate-500"><X className="w-5 h-5" /></button></div>
+      <p className="mt-1 text-sm text-slate-500">{slot.aspect ? 'Mỗi loại màn hình có khung và vùng hiển thị riêng. Chọn từng tab, kéo ảnh để chọn vùng, trượt để phóng to. Có thể dùng ảnh khác cho riêng một loại màn hình.' : 'Logo giữ nguyên tỉ lệ, chỉ thu nhỏ và nén. Dùng chung cho mọi màn hình.'}</p>
+
+      {slot.aspect && <div className="mt-3 flex flex-wrap items-center gap-1 border-b border-slate-200" role="tablist">
+        {devices.map((d) => { const I = ICONS[d.id]; return <button key={d.id} type="button" role="tab" aria-selected={active === d.id} onClick={() => { setActive(d.id); setPreviewAll(false); }} className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-bold ${active === d.id && !previewAll ? 'border-cyan-600 text-cyan-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}><I className="w-4 h-4" />{d.label}<span className="hidden text-[11px] font-normal text-slate-400 sm:inline">({d.hint})</span>{state[d.id].image && <span className="h-1.5 w-1.5 rounded-full bg-amber-500" title="Dùng ảnh riêng" />}</button>; })}
+        <button type="button" onClick={() => setPreviewAll((v) => !v)} className={`ml-auto inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-bold ${previewAll ? 'bg-cyan-600 text-white' : 'border border-cyan-600 text-cyan-700'}`}><Eye className="w-4 h-4" />Xem thử</button>
+      </div>}
+
+      <div ref={area} className="mt-4">
+        {!img && <div className="flex h-60 items-center justify-center rounded bg-slate-100 text-sm text-slate-400">{error || 'Đang mở ảnh…'}</div>}
+
+        {img && !previewAll && <>
+          <CropView img={img} aspect={aspect} crop={crop} width={frameW} className={`mx-auto rounded bg-slate-200 touch-none select-none ${slot.aspect ? 'cursor-grab active:cursor-grabbing' : ''}`} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+            {slot.aspect && <div className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3">{Array.from({ length: 9 }, (_, i) => <span key={i} className="border border-white/25" />)}</div>}
+          </CropView>
+          {slot.aspect && <label className="mx-auto mt-3 flex items-center gap-3 text-sm font-semibold" style={{ maxWidth: Math.max(frameW, 280) }}>Phóng to<input type="range" min={1} max={4} step={0.01} value={crop.zoom} onChange={(e) => setCrop(active, { ...crop, zoom: Number(e.target.value) })} className="flex-1 accent-cyan-600" /></label>}
+          <p className="mt-2 text-center text-xs text-slate-500">{DEVICES.find((d) => d.id === active)!.label} · khung {aspect >= 1 ? `${(aspect).toFixed(2)}:1` : `1:${(1 / aspect).toFixed(2)}`} · {outInfo}</p>
+          {slot.aspect && <div className="mt-2 flex flex-wrap justify-center gap-2 text-sm">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50"><ImagePlus className="w-4 h-4" />Dùng ảnh khác cho {DEVICES.find((d) => d.id === active)!.label.toLowerCase()}<input type="file" accept="image/*" className="sr-only" onChange={(e) => void replaceForDevice(e)} /></label>
+            {state[active].image && <button type="button" onClick={useBaseForDevice} className="rounded-md border border-slate-300 px-3 py-1.5 text-slate-600 hover:bg-slate-50">Quay lại ảnh chung</button>}
+          </div>}
+        </>}
+
+        {/* Live preview: every device side by side, at the size ratio of the real screen */}
+        {base && slot.aspect && <div className={previewAll ? '' : 'mt-4 border-t border-slate-200 pt-3'}>
+          {!previewAll && <p className="mb-2 text-xs font-semibold uppercase text-slate-400">Xem trước – bấm để chỉnh</p>}
+          <div className="flex flex-wrap items-end justify-center gap-4 md:gap-6">
+            {devices.map((d) => {
+              const im = imgFor(d.id)!; const w = previewWidths[d.id] * (previewAll ? 1.6 : 1); const I = ICONS[d.id];
+              const frame = d.id === 'pc' ? 'rounded-t-md border-[6px] border-b-[10px] border-slate-800' : d.id === 'tablet' ? 'rounded-xl border-[7px] border-slate-800' : 'rounded-[14px] border-[5px] border-slate-800';
+              return <button key={d.id} type="button" onClick={() => { setActive(d.id); setPreviewAll(false); }} className="group flex flex-col items-center gap-1.5">
+                <div className={`${frame} bg-slate-800 shadow ${active === d.id && !previewAll ? 'ring-2 ring-cyan-500 ring-offset-2' : ''}`}>
+                  <CropView img={im} aspect={aspectFor(d.id)} crop={state[d.id].crop} width={w} className="rounded-sm" />
+                </div>
+                {d.id === 'pc' && <div className="-mt-1.5 h-1.5 rounded-b bg-slate-400" style={{ width: w * 1.15 }} />}
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 group-hover:text-cyan-700"><I className="w-3.5 h-3.5" />{d.label}</span>
+              </button>;
+            })}
+          </div>
+        </div>}
       </div>
-      {aspect && <label className="mt-4 flex items-center gap-3 text-sm font-semibold">Phóng to<input type="range" min={1} max={4} step={0.01} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="flex-1 accent-cyan-600" /></label>}
-      <p className="mt-3 text-xs text-slate-500">Gốc: {img ? `${img.naturalWidth}×${img.naturalHeight}` : '…'}, {(file.size / 1024 / 1024).toFixed(1)}MB → Lưu: rộng {outW}px, định dạng WebP (nén tự động)</p>
-      {info && <p className="mt-2 text-sm text-red-600">{info}</p>}
-      <div className="mt-4 flex justify-end gap-2">
+
+      {error && img && <p className="mt-2 text-sm text-red-600">{error}</p>}
+      <div className="mt-4 flex items-center justify-end gap-2">
+        <span className="mr-auto text-xs text-slate-400">{slot.aspect ? `Sẽ lưu ${devices.length} ảnh riêng (${devices.map((d) => d.label.toLowerCase()).join(', ')})` : ''}</span>
         <button type="button" onClick={onCancel} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold">Hủy</button>
-        <button type="button" disabled={!img || busy} onClick={() => void confirm()} className="rounded-md bg-cyan-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{busy ? 'Đang nén...' : 'Dùng ảnh này'}</button>
+        <button type="button" disabled={!base || busy} onClick={() => void confirm()} className="rounded-md bg-cyan-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{busy ? 'Đang nén...' : 'Lưu ảnh'}</button>
       </div>
     </div>
   </div>;
