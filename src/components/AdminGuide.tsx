@@ -77,7 +77,8 @@ const SECTIONS = [
   ['anh', '6. Thay ảnh trên trang'],
   ['chon-vung', '7. Chọn vùng cho từng màn hình'],
   ['lich-su', '8. Lịch sử chỉnh sửa'],
-  ['luu-y', '9. Lưu ý và câu hỏi thường gặp'],
+  ['sao-luu', '9. Sao lưu và khôi phục theo ngày giờ'],
+  ['luu-y', '10. Lưu ý và câu hỏi thường gặp'],
 ] as const;
 
 export default function AdminGuide({ onOpenTab }: { onOpenTab: (id: string) => void }) {
@@ -220,11 +221,22 @@ export default function AdminGuide({ onOpenTab }: { onOpenTab: (id: string) => v
         <>Lịch sử được cơ sở dữ liệu khóa: không có nút sửa/xóa, và kể cả có gọi thẳng vào máy chủ cũng bị từ chối. Lọc theo mục và bấm Mới hơn/Cũ hơn để xem thêm. Mở tab <Open tab="history">Lịch sử</Open>.</>,
       ]} />
 
-      <H2 id="luu-y">9. Lưu ý và câu hỏi thường gặp</H2>
+      <H2 id="sao-luu">9. Sao lưu và khôi phục theo ngày giờ</H2>
+      <p className="text-sm text-slate-700">Mỗi lần lưu tin tức, tuyển dụng, chữ hoặc ảnh, hệ thống tự giữ một bản đầy đủ của nội dung <b>trước khi sửa</b>. Nhờ vậy có thể đưa website về đúng như lúc trước một lần cập nhật bất kỳ. Mở tab <Open tab="backup">Sao lưu</Open>.</p>
+      <Steps items={[
+        <>Danh sách <b>Các lần cập nhật</b> xếp mới nhất lên đầu: ngày giờ, tài khoản, số thay đổi và tóm tắt nội dung. Các thay đổi lưu cùng lúc (trong vòng 5 giây) được gộp thành một lần.</>,
+        <>Bấm <b>Quay về trước lần này</b> ở lần cập nhật muốn bỏ. Ô <b>Khôi phục về thời điểm</b> tự điền giờ ngay trước lần đó. Có thể tự nhập ngày giờ khác, chính xác tới giây.</>,
+        <>Chọn <b>Phần cần khôi phục</b>: Tin tức, Tuyển dụng, Chữ trên trang, Ảnh trên trang. Bỏ chọn phần nào thì phần đó giữ nguyên.</>,
+        <>Xem danh sách <b>Sẽ đưa … mục về như lúc …</b>: mục nào được trả lại nội dung cũ, mục nào bị xóa vì lúc đó chưa có.</>,
+        <>Bấm <b>Khôi phục</b> và xác nhận. Tải lại website (F5) để thấy nội dung cũ.</>,
+      ]} />
+      <p className="rounded-md bg-cyan-50 p-3 text-sm text-cyan-900"><b>Khôi phục nhầm?</b> Bản thân lần khôi phục cũng được ghi vào Lịch sử và tạo bản sao lưu mới, nên chỉ cần chọn lại thời điểm ngay trước lần khôi phục đó. Bản sao lưu chỉ có từ khi tính năng được bật (16/12/2026); thay đổi trước ngày này không khôi phục được. File ảnh đã bị thay thì đã xóa khỏi máy chủ, nên khôi phục ảnh cũ có thể không hiện ảnh – khi đó tải lại ảnh.</p>
+
+      <H2 id="luu-y">10. Lưu ý và câu hỏi thường gặp</H2>
       <ul className="list-disc space-y-2 pl-5 text-sm text-slate-700">
         <li><b>Sửa xong không thấy thay đổi?</b> Tải lại trang website (F5). Trình duyệt có thể giữ bản cũ vài giây.</li>
         <li><b>Báo lỗi “Cần cấp quyền vị trí…” khi lưu?</b> Quyền vị trí đã bị tắt giữa chừng. Bật lại theo mục 1 rồi tải lại trang admin.</li>
-        <li><b>Muốn quay về nội dung cũ?</b> Với chữ: xóa trắng ô rồi Lưu. Với ảnh: bấm ↺. Với tin tức: xem giá trị cũ trong Lịch sử rồi nhập lại.</li>
+        <li><b>Muốn quay về nội dung cũ?</b> Với chữ: xóa trắng ô rồi Lưu. Với ảnh: bấm ↺. Muốn trả lại nhiều thứ cùng lúc, kể cả tin tức đã xóa: dùng tab Sao lưu (mục 9).</li>
         <li><b>Không đổi được bố cục, thêm/bớt mục?</b> Đúng như thiết kế: admin chỉ đổi nội dung. Muốn đổi bố cục thì cần lập trình viên sửa code.</li>
         <li><b>Kết quả tìm Google (SEO)</b> cập nhật chữ mới sau lần build/deploy kế tiếp. Người xem website thấy thay đổi ngay.</li>
         <li>Ảnh tải lên chỉ lưu trên máy chủ Supabase, không làm nặng kho mã GitHub.</li>
