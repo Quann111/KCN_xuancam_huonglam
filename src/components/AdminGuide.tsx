@@ -104,6 +104,18 @@ export default function AdminGuide({ onOpenTab }: { onOpenTab: (id: string) => v
         <>Bấm <b>Allow while visiting the site</b> (Cho phép khi truy cập trang web). Chrome sẽ nhớ lựa chọn, lần sau không hỏi lại. Chọn <b>Allow this time</b> cũng được, nhưng lần sau Chrome sẽ hỏi lại.</>,
         <><b>Không bấm Never allow</b> (Không bao giờ cho phép), nếu không sẽ không mở được các tab chỉnh sửa. Nếu lỡ bấm: bấm biểu tượng bên trái thanh địa chỉ, bật lại <b>Vị trí</b> (Location), rồi bấm <b>Thử lại</b> trên trang admin.</>,
       ]} />
+      <h3 className="pt-2 font-bold">Lỡ chặn vị trí? Bật lại như sau</h3>
+      <PhotoFigure src={`${import.meta.env.BASE_URL}admin-guide/chrome-bat-lai-vi-tri.png`} width={349} height={439} alt="Bảng cài đặt trang web của Chrome, mục Location" caption="Hình 1b – Bật lại quyền vị trí trong Chrome (ảnh chụp thật)" notes={[
+        { n: 1, x: 120, y: 70, tx: 30, ty: 20 },
+        { n: 2, x: 200, y: 140, tx: 252, ty: 166 },
+        { n: 3, x: 300, y: 250, tx: 200, ty: 218 },
+      ]} />
+      <Steps items={[
+        <>Bấm biểu tượng <b>cài đặt trang</b> ở đầu thanh địa chỉ, bên trái chữ <i>xuancamhuonglamip.vn</i>.</>,
+        <>Ở dòng <b>Location</b> (Vị trí) có biểu tượng gạch chéo và công tắc đang tắt (màu xám): bấm công tắc để <b>bật</b>.</>,
+        <>Hoặc bấm <b>Reset permission</b> (Đặt lại quyền), rồi tải lại trang (F5). Chrome sẽ hỏi lại, lần này chọn <b>Allow while visiting the site</b>.</>,
+        <>Quay lại trang admin, bấm <b>Thử lại</b> hoặc tải lại trang. Các tab chỉnh sửa sẽ mở ra.</>,
+      ]} />
       <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">Nếu chưa cho phép, các tab Tin tức, Tuyển dụng, Chữ và Ảnh sẽ hiện màn hình <b>“Cần cấp quyền vị trí”</b> thay cho nội dung. Tab Lịch sử và Hướng dẫn vẫn xem được bình thường.</p>
 
       <H2 id="tab">2. Các tab quản trị</H2>
