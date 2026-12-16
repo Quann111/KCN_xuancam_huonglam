@@ -1,6 +1,6 @@
 import { ChangeEvent, useEffect, useMemo, useState } from 'react';
 import { Crop, Monitor, RotateCcw, Save, Search, Smartphone, Tablet, Upload } from 'lucide-react';
-const DEVICE_ICONS = { pc: Monitor, tablet: Tablet, mobile: Smartphone };
+const DEVICE_ICONS = { pc: Monitor, tabletLandscape: Tablet, tablet: Tablet, mobile: Smartphone };
 import { supabase, supabaseConfigMessage } from '../lib/supabase';
 import { translateText, TranslationLanguage } from '../lib/translate';
 import { DEVICES, deviceKey, flatten, IMAGE_SLOTS, ImageSlot, sourceKey } from '../lib/site-content';
@@ -158,12 +158,12 @@ export default function AdminSiteContent({ mode }: { mode: 'text' | 'images' }) 
         {IMAGE_SLOTS.map((slot) => <div key={slot.key} className="flex flex-col border border-slate-200 rounded-md p-3">
           <p className="text-sm font-semibold truncate">{slot.label}</p>
           {slot.aspect ? <div className="mt-2 flex h-44 items-end justify-center gap-2 rounded bg-slate-100 p-2">
-            {DEVICES.map((d) => { const I = DEVICE_ICONS[d.id]; const a = slot.aspect![d.id]; const h = d.id === 'pc' ? 96 : 132; const own = images[deviceKey(slot.key, d.id)]; return <div key={d.id} className="flex flex-col items-center gap-1" title={`${d.label}: ${own ? 'ảnh đã thay' : 'ảnh mặc định'}`}>
-              <img src={own || images[slot.key] || slot.src} alt={`${slot.label} – ${d.label}`} className="rounded-sm border-2 border-slate-700 object-cover" style={{ height: h, width: Math.min(h * a, 150) }} />
-              <span className={`inline-flex items-center gap-0.5 text-[10px] font-semibold ${own ? 'text-cyan-700' : 'text-slate-400'}`}><I className="h-3 w-3" />{d.label}</span>
+            {DEVICES.map((d) => { const I = DEVICE_ICONS[d.id]; const a = slot.aspect![d.id]; const h = d.screen >= 1 ? 72 : 112; const own = images[deviceKey(slot.key, d.id)]; return <div key={d.id} className="flex flex-col items-center gap-1" title={`${d.label}: ${own ? 'ảnh đã thay' : 'ảnh mặc định'}`}>
+              <img src={own || images[slot.key] || slot.src} alt={`${slot.label} – ${d.label}`} className="rounded-sm border-2 border-slate-700 object-cover" style={{ height: h, width: Math.min(h * a, 96) }} />
+              <span className={`inline-flex items-center gap-0.5 text-[10px] font-semibold ${own ? 'text-cyan-700' : 'text-slate-400'}`}><I className={`h-3 w-3 ${d.screen >= 1 && d.id !== 'pc' ? 'rotate-90' : ''}`} />{d.label.replace('Máy tính bảng', 'Bảng')}</span>
             </div>; })}
           </div> : <div className="mt-2 flex h-44 items-center justify-center overflow-hidden rounded bg-slate-100"><img src={images[slot.key] || slot.src} alt={slot.label} className="max-h-full max-w-full object-contain" /></div>}
-          <p className="mt-1.5 text-xs text-slate-400">{hasCustom(slot) ? 'Đang dùng ảnh đã thay' : 'Đang dùng ảnh mặc định'}{slot.aspect ? ' · 3 khung riêng: máy tính, máy tính bảng, điện thoại' : ' · dùng chung mọi màn hình'}</p>
+          <p className="mt-1.5 text-xs text-slate-400">{hasCustom(slot) ? 'Đang dùng ảnh đã thay' : 'Đang dùng ảnh mặc định'}{slot.aspect ? ' · 4 khung riêng: máy tính, bảng ngang, bảng dọc, điện thoại' : ' · dùng chung mọi màn hình'}</p>
           <div className="mt-auto pt-2 flex gap-2">
             <label className={`flex-1 cursor-pointer inline-flex justify-center items-center gap-1.5 rounded-md bg-cyan-600 px-3 py-2 text-sm font-bold text-white hover:bg-cyan-700 ${busy ? 'opacity-50 pointer-events-none' : ''}`}><Upload className="w-4 h-4" />Thay ảnh<input type="file" accept="image/*" className="sr-only" onChange={(e) => pickImage(slot, e)} /></label>
             {slot.aspect && <button type="button" disabled={busy} onClick={() => void recropCurrent(slot)} className="flex-1 inline-flex justify-center items-center gap-1.5 rounded-md border border-cyan-600 px-3 py-2 text-sm font-bold text-cyan-700 hover:bg-cyan-50 disabled:opacity-50"><Crop className="w-4 h-4" />Chọn vùng</button>}

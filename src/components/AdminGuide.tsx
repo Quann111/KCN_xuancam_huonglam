@@ -173,7 +173,7 @@ export default function AdminGuide({ onOpenTab }: { onOpenTab: (id: string) => v
       <Steps items={[
         <><b>Thay ảnh</b>: chọn ảnh mới từ máy (tối đa 25MB). Cửa sổ chọn vùng mở ra để bạn chỉnh cho cả 3 loại màn hình (xem mục 7).</>,
         <><b>Chọn vùng</b>: chỉnh lại vùng hiển thị của ảnh đang dùng mà không cần tải ảnh mới. Hệ thống giữ sẵn một bản ảnh gốc đã nén, nên chọn lại vùng không làm ảnh kém nét.</>,
-        <><b>↺ Khôi phục</b>: quay về ảnh mặc định của website cho <b>cả 3 loại màn hình</b>. Các file đã tải lên bị xóa khỏi máy chủ.</>,
+        <><b>↺ Khôi phục</b>: quay về ảnh mặc định của website cho <b>cả 4 loại màn hình</b>. Các file đã tải lên bị xóa khỏi máy chủ.</>,
         <>3 ảnh nhỏ là bản xem trước cho máy tính, máy tính bảng và điện thoại. Chữ màu xanh nghĩa là loại màn hình đó đang dùng ảnh đã thay.</>,
       ]} />
 
@@ -194,12 +194,12 @@ export default function AdminGuide({ onOpenTab }: { onOpenTab: (id: string) => v
         </div></div>
       </Figure>
       <Steps items={[
-        <>Chọn tab <b>Máy tính</b>, <b>Máy tính bảng</b> hoặc <b>Điện thoại</b>. Khung chỉnh có đúng tỉ lệ ảnh trên loại màn hình đó. Mỗi tab giữ vùng chọn riêng, không ảnh hưởng tab khác.</>,
+        <>Chọn tab <b>Máy tính</b>, <b>Máy tính bảng ngang</b>, <b>Máy tính bảng dọc</b> hoặc <b>Điện thoại</b> (luôn dọc). Khung chỉnh có đúng tỉ lệ ảnh trên loại màn hình đó: màn hình ngang dùng khung ngang, bảng dọc và điện thoại dùng khung dọc. Mỗi tab giữ vùng chọn riêng, không ảnh hưởng tab khác.</>,
         <>Bấm giữ và <b>kéo ảnh</b> để đưa phần muốn hiển thị vào khung. Các đường lưới chia ba giúp căn bố cục.</>,
         <>Kéo thanh <b>Phóng to</b> để lấy cận cảnh. Dòng bên dưới cho biết kích thước sẽ lưu; nếu thấy <b>⚠ ảnh hơi nhỏ</b> thì nên dùng ảnh gốc lớn hơn để không bị mờ.</>,
-        <>Bấm <b>Xem thử</b> để xem cùng lúc ảnh trên máy tính, máy tính bảng và điện thoại ở cỡ lớn. Bấm vào một thiết bị để quay lại chỉnh thiết bị đó.</>,
+        <>Bấm <b>Xem thử</b> để xem cùng lúc ảnh trên cả 4 màn hình (máy tính, bảng ngang, bảng dọc, điện thoại), có mô phỏng chữ trên trang để thấy ảnh nằm ở đâu. Bấm vào một thiết bị để quay lại chỉnh thiết bị đó.</>,
         <>Phần <b>Xem trước</b> cập nhật ngay khi bạn kéo. Muốn dùng một ảnh hoàn toàn khác cho riêng một loại màn hình (ví dụ ảnh dọc cho điện thoại), bấm <b>“Dùng ảnh khác cho …”</b>. Thiết bị đó sẽ có chấm cam trên tab. Bấm “Quay lại ảnh chung” để bỏ.</>,
-        <>Bấm <b>Lưu ảnh</b>. Hệ thống nén từng ảnh sang WebP theo đúng cỡ của từng màn hình (máy tính tối đa 2560px, máy tính bảng 1200px, điện thoại 828px), tải lên, xóa file cũ, và website cập nhật ngay.</>,
+        <>Bấm <b>Lưu ảnh</b>. Hệ thống nén từng ảnh sang WebP theo đúng cỡ của từng màn hình (máy tính tối đa 2560px, bảng ngang 1600px, bảng dọc 1200px, điện thoại 828px), tải lên, xóa file cũ, và website cập nhật ngay.</>,
       ]} />
       <p className="rounded-md bg-cyan-50 p-3 text-sm text-cyan-900"><b>Mẹo:</b> Muốn kiểm tra trên web thật, mở website rồi thu hẹp cửa sổ trình duyệt hoặc mở bằng điện thoại. Ảnh đổi theo độ rộng màn hình. Logo không chia theo màn hình: ảnh giữ nguyên tỉ lệ, chỉ thu nhỏ và nén, nên dùng PNG nền trong suốt.</p>
 

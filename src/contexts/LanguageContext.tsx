@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
-import { applyOverrides, Device, deviceForWidth, deviceKey, fetchOverrides, readCachedOverrides, SiteOverrides } from '../lib/site-content';
+import { applyOverrides, Device, deviceForScreen, deviceKey, fetchOverrides, readCachedOverrides, SiteOverrides } from '../lib/site-content';
 import { Language, translations, defaultLanguage, Translations } from '../translations';
 
 interface LanguageContextType {
@@ -34,8 +34,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const refreshOverrides = async () => { const next = await fetchOverrides(); if (next) setOverrides(next); };
   useEffect(() => { void refreshOverrides(); }, []);
   const t = useMemo(() => applyOverrides(translations[language], overrides.content[language]), [language, overrides]);
-  const [device, setDevice] = useState<Device>(() => (typeof window !== 'undefined' ? deviceForWidth(window.innerWidth) : 'pc'));
-  useEffect(() => { const onResize = () => setDevice(deviceForWidth(window.innerWidth)); window.addEventListener('resize', onResize); return () => window.removeEventListener('resize', onResize); }, []);
+  const [device, setDevice] = useState<Device>(() => (typeof window !== 'undefined' ? deviceForScreen(window.innerWidth, window.innerHeight) : 'pc'));
+  useEffect(() => { const onResize = () => setDevice(deviceForScreen(window.innerWidth, window.innerHeight)); window.addEventListener('resize', onResize); return () => window.removeEventListener('resize', onResize); }, []);
   // Device-specific image first, then the PC image, then the default shipped with the site.
   const img = (key: string, fallback: string) => overrides.images[deviceKey(key, device)]?.url || overrides.images[key]?.url || fallback;
 

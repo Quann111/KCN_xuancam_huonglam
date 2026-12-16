@@ -8,16 +8,23 @@ export type SiteOverrides = { content: ContentOverrides; images: ImageOverrides 
 const CACHE_KEY = 'd-park-site-overrides';
 const base = import.meta.env.BASE_URL;
 
-export type Device = 'pc' | 'tablet' | 'mobile';
-export const DEVICES: { id: Device; label: string; hint: string; previewWidth: number }[] = [
-  { id: 'pc', label: 'Máy tính', hint: 'màn hình từ 1024px', previewWidth: 1440 },
-  { id: 'tablet', label: 'Máy tính bảng', hint: '768–1023px', previewWidth: 820 },
-  { id: 'mobile', label: 'Điện thoại', hint: 'dưới 768px', previewWidth: 390 },
+/** 'tablet' = tablet held upright (kept as the old key so earlier crops stay valid). */
+export type Device = 'pc' | 'tabletLandscape' | 'tablet' | 'mobile';
+export const DEVICES: { id: Device; label: string; hint: string; previewWidth: number; screen: number }[] = [
+  { id: 'pc', label: 'Máy tính', hint: 'màn hình ngang từ 1024px', previewWidth: 1440, screen: 16 / 10 },
+  { id: 'tabletLandscape', label: 'Máy tính bảng ngang', hint: 'màn hình cảm ứng nằm ngang', previewWidth: 1180, screen: 4 / 3 },
+  { id: 'tablet', label: 'Máy tính bảng dọc', hint: '768–1023px, cầm dọc', previewWidth: 820, screen: 3 / 4 },
+  { id: 'mobile', label: 'Điện thoại', hint: 'dưới 768px, cầm dọc', previewWidth: 390, screen: 9 / 19.5 },
 ];
-export const deviceForWidth = (w: number): Device => (w < 768 ? 'mobile' : w < 1024 ? 'tablet' : 'pc');
+/** Which crop a screen shows. Touch screens lying sideways (tablet or phone turned) use the landscape-tablet crop. */
+export const deviceForScreen = (w: number, h: number): Device => {
+  const touch = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+  if (touch && w > h && w <= 1366) return 'tabletLandscape';
+  return w < 768 ? 'mobile' : w < 1024 ? 'tablet' : 'pc';
+};
 
 /** Storage key of one device variant. PC keeps the plain key (older data stays valid). */
-export const deviceKey = (key: string, device: Device) => (device === 'pc' ? key : `${key}@${device}`);
+export const deviceKey = (key: string, device: Device) => (device === 'pc' ? key : device === 'tabletLandscape' ? `${key}@tablet-land` : `${key}@${device}`);
 /** Original upload kept (compressed) so every device can be re-cropped later without quality loss. */
 export const sourceKey = (key: string) => `${key}@source`;
 
@@ -25,23 +32,26 @@ export type ImageSlot = {
   key: string; label: string; src: string;
   /** width/height of the frame on the site per device; null = keep original ratio (logo) */
   aspect: Record<Device, number> | null;
+  /** true = image covers the whole screen (hero); otherwise it sits in the page content */
+  fill?: boolean;
   maxWidth: Record<Device, number>;
 };
-const same = (r: number) => ({ pc: r, tablet: r, mobile: r });
-const CONTENT_W = { pc: 1400, tablet: 1200, mobile: 900 };
+/** Wide screens keep the desktop ratio; upright tablets and phones get a portrait frame. */
+const landPort = (r: number, portrait = 4 / 5) => ({ pc: r, tabletLandscape: r, tablet: portrait, mobile: portrait });
+const CONTENT_W = { pc: 1400, tabletLandscape: 1400, tablet: 1200, mobile: 900 };
 
 /** Every replaceable image slot. Default = file shipped in public/image. Ratios measured on the live layout. */
 export const IMAGE_SLOTS: ImageSlot[] = [
-  { key: 'logo', label: 'Logo (header, footer)', src: `${base}image/LOGO4.png`, aspect: null, maxWidth: { pc: 800, tablet: 800, mobile: 600 } },
-  // Hero fills the screen: wide on PC, portrait on tablet/phone.
-  { key: 'home.slider.0', label: 'Trang chủ – Ảnh slider 1', src: `${base}image/toan-canh-12.avif`, aspect: { pc: 16 / 9, tablet: 3 / 4, mobile: 9 / 19 }, maxWidth: { pc: 2560, tablet: 1200, mobile: 828 } },
-  { key: 'home.slider.1', label: 'Trang chủ – Ảnh slider 2', src: `${base}image/toan-canh-13.avif`, aspect: { pc: 16 / 9, tablet: 3 / 4, mobile: 9 / 19 }, maxWidth: { pc: 2560, tablet: 1200, mobile: 828 } },
-  { key: 'home.vision', label: 'Trang chủ – Tầm nhìn', src: `${base}image/AIComplex_1776166732689.avif`, aspect: same(1), maxWidth: CONTENT_W },
-  { key: 'home.location', label: 'Trang chủ – Vị trí', src: `${base}image/AIComplex_1776167182236.avif`, aspect: same(5 / 4), maxWidth: CONTENT_W },
-  { key: 'home.planning', label: 'Trang chủ – Quy hoạch', src: `${base}image/AIComplex_1777918636053.avif`, aspect: same(4 / 5), maxWidth: CONTENT_W },
-  { key: 'home.amenities', label: 'Trang chủ – Tiện ích', src: `${base}image/AIComplex_1776166944793.avif`, aspect: same(7 / 6), maxWidth: CONTENT_W },
-  { key: 'phase.giai-doan-1', label: 'Trang Giai đoạn 1', src: `${base}image/AIComplex_1777918636053.avif`, aspect: same(3 / 2), maxWidth: { pc: 1600, tablet: 1200, mobile: 900 } },
-  { key: 'phase.giai-doan-2', label: 'Trang Giai đoạn 2', src: `${base}image/AIComplex_1776167182236.avif`, aspect: same(3 / 2), maxWidth: { pc: 1600, tablet: 1200, mobile: 900 } },
+  { key: 'logo', label: 'Logo (header, footer)', src: `${base}image/LOGO4.png`, aspect: null, maxWidth: { pc: 800, tabletLandscape: 800, tablet: 800, mobile: 600 } },
+  // Hero fills the screen: wide on PC / landscape tablet, portrait on upright tablet / phone.
+  { key: 'home.slider.0', label: 'Trang chủ – Ảnh slider 1', src: `${base}image/toan-canh-12.avif`, aspect: { pc: 16 / 9, tabletLandscape: 4 / 3, tablet: 3 / 4, mobile: 9 / 19 }, fill: true, maxWidth: { pc: 2560, tabletLandscape: 1600, tablet: 1200, mobile: 828 } },
+  { key: 'home.slider.1', label: 'Trang chủ – Ảnh slider 2', src: `${base}image/toan-canh-13.avif`, aspect: { pc: 16 / 9, tabletLandscape: 4 / 3, tablet: 3 / 4, mobile: 9 / 19 }, fill: true, maxWidth: { pc: 2560, tabletLandscape: 1600, tablet: 1200, mobile: 828 } },
+  { key: 'home.vision', label: 'Trang chủ – Tầm nhìn', src: `${base}image/AIComplex_1776166732689.avif`, aspect: landPort(1), maxWidth: CONTENT_W },
+  { key: 'home.location', label: 'Trang chủ – Vị trí', src: `${base}image/AIComplex_1776167182236.avif`, aspect: landPort(5 / 4), maxWidth: CONTENT_W },
+  { key: 'home.planning', label: 'Trang chủ – Quy hoạch', src: `${base}image/AIComplex_1777918636053.avif`, aspect: landPort(4 / 5), maxWidth: CONTENT_W },
+  { key: 'home.amenities', label: 'Trang chủ – Tiện ích', src: `${base}image/AIComplex_1776166944793.avif`, aspect: landPort(7 / 6), maxWidth: CONTENT_W },
+  { key: 'phase.giai-doan-1', label: 'Trang Giai đoạn 1', src: `${base}image/AIComplex_1777918636053.avif`, aspect: { pc: 3 / 2, tabletLandscape: 3 / 2, tablet: 3 / 2, mobile: 4 / 5 }, maxWidth: { pc: 1600, tabletLandscape: 1600, tablet: 1200, mobile: 900 } },
+  { key: 'phase.giai-doan-2', label: 'Trang Giai đoạn 2', src: `${base}image/AIComplex_1776167182236.avif`, aspect: { pc: 3 / 2, tabletLandscape: 3 / 2, tablet: 3 / 2, mobile: 4 / 5 }, maxWidth: { pc: 1600, tabletLandscape: 1600, tablet: 1200, mobile: 900 } },
 ];
 
 export function readCachedOverrides(): SiteOverrides {

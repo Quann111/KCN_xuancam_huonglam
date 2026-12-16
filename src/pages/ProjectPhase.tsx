@@ -57,7 +57,7 @@ export default function ProjectPhase() {
             {t.phase.cta} <ArrowRight className="size-4" />
           </Link>
         </div>
-        <img src={img(`phase.${phase}`, page.image)} alt={`${t.home.projectTitle} – ${eyebrow}`} width="960" height="640" className="aspect-[3/2] w-full object-cover" />
+        <img src={img(`phase.${phase}`, page.image)} alt={`${t.home.projectTitle} – ${eyebrow}`} width="960" height="640" className="aspect-[4/5] w-full object-cover md:aspect-[3/2]" />
       </div>
     </section>
 

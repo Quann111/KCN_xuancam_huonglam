@@ -17,7 +17,8 @@ const QUALITY = 0.78;
 /** The kept original is only used for re-cropping, so it is stored smaller and more compressed. */
 const SOURCE_MAX = 2560;
 const SOURCE_QUALITY = 0.7;
-const ICONS: Record<Device, typeof Monitor> = { pc: Monitor, tablet: Tablet, mobile: Smartphone };
+const ICONS: Record<Device, typeof Monitor> = { pc: Monitor, tabletLandscape: Tablet, tablet: Tablet, mobile: Smartphone };
+const EMPTY: DeviceState = { image: null, crop: { zoom: 1, cx: 0.5, cy: 0.5 } };
 
 type Loaded = { el: HTMLImageElement; url: string; blob: Blob };
 /** Crop kept resolution-independent: zoom (1 = just covers the frame) and centre point (0..1). */
@@ -64,11 +65,11 @@ async function encode(img: HTMLImageElement, rect: { sx: number; sy: number; sw:
   return blob;
 }
 
-/** Per-device crop (PC / tablet / phone), each with its own area and optionally its own photo, with live previews. */
+/** Per-device crop (PC / landscape tablet / upright tablet / phone), each with its own area and optionally its own photo, with live previews. */
 export default function ImageCropper({ slot, file, isNewSource, onCancel, onDone }: Props) {
   const devices = slot.aspect ? DEVICES : DEVICES.filter((d) => d.id === 'pc');
   const [base, setBase] = useState<Loaded | null>(null);
-  const [state, setState] = useState<Record<Device, DeviceState>>(() => ({ pc: { image: null, crop: { zoom: 1, cx: 0.5, cy: 0.5 } }, tablet: { image: null, crop: { zoom: 1, cx: 0.5, cy: 0.5 } }, mobile: { image: null, crop: { zoom: 1, cx: 0.5, cy: 0.5 } } }));
+  const [state, setState] = useState<Record<Device, DeviceState>>(() => ({ pc: EMPTY, tabletLandscape: EMPTY, tablet: EMPTY, mobile: EMPTY }));
   const [active, setActive] = useState<Device>('pc');
   const [previewAll, setPreviewAll] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -141,7 +142,8 @@ export default function ImageCropper({ slot, file, isNewSource, onCancel, onDone
     setBusy(false);
   };
 
-  const previewWidths: Record<Device, number> = { pc: 220, tablet: 120, mobile: 70 };
+  /** Screen heights for the preview, so every device shows at a comparable size. */
+  const previewH: Record<Device, number> = { pc: 138, tabletLandscape: 128, tablet: 150, mobile: 150 };
 
   return <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-3 md:items-center" role="dialog" aria-modal="true">
     <div className="w-full max-w-4xl rounded-lg bg-white p-4 shadow-xl md:p-5">
@@ -149,7 +151,7 @@ export default function ImageCropper({ slot, file, isNewSource, onCancel, onDone
       <p className="mt-1 text-sm text-slate-500">{slot.aspect ? 'Mỗi loại màn hình có khung và vùng hiển thị riêng. Chọn từng tab, kéo ảnh để chọn vùng, trượt để phóng to. Có thể dùng ảnh khác cho riêng một loại màn hình.' : 'Logo giữ nguyên tỉ lệ, chỉ thu nhỏ và nén. Dùng chung cho mọi màn hình.'}</p>
 
       {slot.aspect && <div className="mt-3 flex flex-wrap items-center gap-1 border-b border-slate-200" role="tablist">
-        {devices.map((d) => { const I = ICONS[d.id]; return <button key={d.id} type="button" role="tab" aria-selected={active === d.id} onClick={() => { setActive(d.id); setPreviewAll(false); }} className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-bold ${active === d.id && !previewAll ? 'border-cyan-600 text-cyan-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}><I className="w-4 h-4" />{d.label}<span className="hidden text-[11px] font-normal text-slate-400 sm:inline">({d.hint})</span>{state[d.id].image && <span className="h-1.5 w-1.5 rounded-full bg-amber-500" title="Dùng ảnh riêng" />}</button>; })}
+        {devices.map((d) => { const I = ICONS[d.id]; return <button key={d.id} type="button" role="tab" aria-selected={active === d.id} onClick={() => { setActive(d.id); setPreviewAll(false); }} className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-bold ${active === d.id && !previewAll ? 'border-cyan-600 text-cyan-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}><I className={`w-4 h-4 ${d.id === 'tabletLandscape' ? 'rotate-90' : ''}`} />{d.label}<span className="hidden text-[11px] font-normal text-slate-400 sm:inline">({d.hint})</span>{state[d.id].image && <span className="h-1.5 w-1.5 rounded-full bg-amber-500" title="Dùng ảnh riêng" />}</button>; })}
         <button type="button" onClick={() => setPreviewAll((v) => !v)} className={`ml-auto inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-bold ${previewAll ? 'bg-cyan-600 text-white' : 'border border-cyan-600 text-cyan-700'}`}><Eye className="w-4 h-4" />Xem thử</button>
       </div>}
 
@@ -173,14 +175,22 @@ export default function ImageCropper({ slot, file, isNewSource, onCancel, onDone
           {!previewAll && <p className="mb-2 text-xs font-semibold uppercase text-slate-400">Xem trước – bấm để chỉnh</p>}
           <div className="flex flex-wrap items-end justify-center gap-4 md:gap-6">
             {devices.map((d) => {
-              const im = imgFor(d.id)!; const w = previewWidths[d.id] * (previewAll ? 1.6 : 1); const I = ICONS[d.id];
-              const frame = d.id === 'pc' ? 'rounded-t-md border-[6px] border-b-[10px] border-slate-800' : d.id === 'tablet' ? 'rounded-xl border-[7px] border-slate-800' : 'rounded-[14px] border-[5px] border-slate-800';
+              const im = imgFor(d.id)!; const k = previewAll ? 1.5 : 1; const sh = previewH[d.id] * k; const sw = sh * d.screen; const I = ICONS[d.id];
+              const frame = d.id === 'pc' ? 'rounded-t-md border-[6px] border-b-[10px]' : d.id === 'mobile' ? 'rounded-[14px] border-[5px]' : 'rounded-xl border-[7px]';
+              const a = aspectFor(d.id); const wide = d.screen >= 1;
+              // Hero covers the screen; other images sit in the page: beside the text on wide screens, full width on upright ones.
+              const imgW = slot.fill ? Math.max(sw, sh * a) : sw * (wide ? 0.46 : 0.86);
+              const lines = <div className="flex flex-1 flex-col gap-1">{[90, 70, 80, 55].map((p) => <span key={p} className="h-1 rounded bg-slate-300" style={{ width: `${p}%` }} />)}</div>;
               return <button key={d.id} type="button" onClick={() => { setActive(d.id); setPreviewAll(false); }} className="group flex flex-col items-center gap-1.5">
-                <div className={`${frame} bg-slate-800 shadow ${active === d.id && !previewAll ? 'ring-2 ring-cyan-500 ring-offset-2' : ''}`}>
-                  <CropView img={im} aspect={aspectFor(d.id)} crop={state[d.id].crop} width={w} className="rounded-sm" />
+                <div className={`${frame} border-slate-800 bg-slate-800 shadow ${active === d.id && !previewAll ? 'ring-2 ring-cyan-500 ring-offset-2' : ''}`}>
+                  <div className="relative overflow-hidden bg-white" style={{ width: sw, height: sh }}>
+                    {slot.fill
+                      ? <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"><CropView img={im} aspect={a} crop={state[d.id].crop} width={imgW} /></div>
+                      : <div className={`flex gap-2 p-2 ${wide ? 'h-full items-center' : 'flex-col items-center'}`}>{!wide && <div className="w-full">{lines}</div>}<CropView img={im} aspect={a} crop={state[d.id].crop} width={imgW} className="shrink-0 rounded-sm" />{wide ? lines : <div className="w-full">{lines}</div>}</div>}
+                  </div>
                 </div>
-                {d.id === 'pc' && <div className="-mt-1.5 h-1.5 rounded-b bg-slate-400" style={{ width: w * 1.15 }} />}
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 group-hover:text-cyan-700"><I className="w-3.5 h-3.5" />{d.label}</span>
+                {d.id === 'pc' && <div className="-mt-1.5 h-1.5 rounded-b bg-slate-400" style={{ width: sw * 1.15 }} />}
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 group-hover:text-cyan-700"><I className={`w-3.5 h-3.5 ${d.id === 'tabletLandscape' ? 'rotate-90' : ''}`} />{d.label}</span>
               </button>;
             })}
           </div>
