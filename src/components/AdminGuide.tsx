@@ -224,6 +224,7 @@ export default function AdminGuide({ onOpenTab }: { onOpenTab: (id: string) => v
       <H2 id="sao-luu">9. Sao lưu và khôi phục theo ngày giờ</H2>
       <p className="text-sm text-slate-700">Mỗi lần lưu tin tức, tuyển dụng, chữ hoặc ảnh, hệ thống tự giữ một bản đầy đủ của nội dung <b>trước khi sửa</b>. Nhờ vậy có thể đưa website về đúng như lúc trước một lần cập nhật bất kỳ. Mở tab <Open tab="backup">Sao lưu</Open>.</p>
       <Steps items={[
+        <>Bấm <b>Tạo bản sao lưu</b> (nút xanh lá) để chụp lại toàn bộ dữ liệu hiện tại, ví dụ trước khi sửa nhiều. Bản này hiện trong danh sách với nút <b>Quay về bản này</b>.</>,
         <>Danh sách <b>Các lần cập nhật</b> xếp mới nhất lên đầu: ngày giờ, tài khoản, số thay đổi và tóm tắt nội dung. Các thay đổi lưu cùng lúc (trong vòng 5 giây) được gộp thành một lần.</>,
         <>Bấm <b>Quay về trước lần này</b> ở lần cập nhật muốn bỏ. Ô <b>Khôi phục về thời điểm</b> tự điền giờ ngay trước lần đó. Có thể tự nhập ngày giờ khác, chính xác tới giây.</>,
         <>Chọn <b>Phần cần khôi phục</b>: Tin tức, Tuyển dụng, Chữ trên trang, Ảnh trên trang. Bỏ chọn phần nào thì phần đó giữ nguyên.</>,

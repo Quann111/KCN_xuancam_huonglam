@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArchiveRestore, RefreshCw, RotateCcw } from 'lucide-react';
+import { ArchiveRestore, DatabaseBackup, RefreshCw, RotateCcw } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
-interface Version { id: number; created_at: string; user_email: string | null; action: 'INSERT' | 'UPDATE' | 'DELETE'; table_name: string; pk: Record<string, string>; old_row: Record<string, unknown> | null; new_row: Record<string, unknown> | null }
+interface Version { id: number; created_at: string; user_email: string | null; action: 'INSERT' | 'UPDATE' | 'DELETE' | 'SNAPSHOT'; table_name: string; pk: Record<string, string>; old_row: Record<string, unknown> | null; new_row: Record<string, unknown> | null }
 
 const TABLES: Record<string, string> = { news_posts: 'Tin tức', job_posts: 'Tuyển dụng', site_content: 'Chữ trên trang', site_images: 'Ảnh trên trang' };
-const ACTION: Record<Version['action'], string> = { INSERT: 'Thêm mới', UPDATE: 'Sửa', DELETE: 'Xóa' };
+const ACTION: Record<Version['action'], string> = { INSERT: 'Thêm mới', UPDATE: 'Sửa', DELETE: 'Xóa', SNAPSHOT: 'Sao lưu' };
 const fmt = (iso: string) => new Date(iso).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'medium' });
 const label = (v: Version) => { const r = v.new_row ?? v.old_row ?? {}; return String(r.title ?? r.value ?? r.url ?? Object.values(v.pk).join(' · ')).slice(0, 90); };
 const toLocalInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
@@ -34,7 +34,7 @@ export default function AdminBackup() {
     const out: { time: string; email: string | null; items: Version[] }[] = [];
     for (const v of versions) {
       const last = out[out.length - 1];
-      if (last && last.email === v.user_email && Math.abs(new Date(last.items[last.items.length - 1].created_at).getTime() - new Date(v.created_at).getTime()) < 5000) last.items.push(v);
+      if (last && (last.items[0].action === 'SNAPSHOT') === (v.action === 'SNAPSHOT') && last.email === v.user_email && Math.abs(new Date(last.items[last.items.length - 1].created_at).getTime() - new Date(v.created_at).getTime()) < 5000) last.items.push(v);
       else out.push({ time: v.created_at, email: v.user_email, items: [v] });
     }
     return out;
@@ -44,7 +44,7 @@ export default function AdminBackup() {
   const affected = useMemo(() => {
     if (!atIso) return [];
     const seen = new Map<string, Version>();
-    [...versions].reverse().forEach((v) => { if (v.created_at > atIso && tables.includes(v.table_name)) { const k = v.table_name + JSON.stringify(v.pk); if (!seen.has(k)) seen.set(k, v); } });
+    [...versions].reverse().forEach((v) => { if (v.action !== 'SNAPSHOT' && v.created_at > atIso && tables.includes(v.table_name)) { const k = v.table_name + JSON.stringify(v.pk); if (!seen.has(k)) seen.set(k, v); } });
     return [...seen.values()];
   }, [versions, atIso, tables]);
 
@@ -60,9 +60,20 @@ export default function AdminBackup() {
     void load();
   };
 
+  const snapshot = async () => {
+    if (!supabase) return;
+    setBusy(true); setError(''); setMessage('');
+    const { data, error: e } = await supabase.rpc('admin_snapshot');
+    setBusy(false);
+    if (e) { setError(e.message); return; }
+    setMessage(`Đã tạo bản sao lưu ${data} mục lúc ${fmt(new Date().toISOString())}.`);
+    void load();
+  };
+
   return <div className="max-w-6xl mx-auto p-4 md:p-8 space-y-6">
     <div className="flex items-start justify-between gap-4"><div><h2 className="text-xl font-bold flex items-center gap-2"><ArchiveRestore className="w-5 h-5 text-cyan-600" />Sao lưu &amp; khôi phục</h2><p className="mt-1 text-sm text-slate-500">Mỗi lần lưu, hệ thống giữ lại bản đầy đủ của nội dung trước khi sửa. Chọn một thời điểm để đưa website về đúng như lúc đó.</p></div>
-      <button onClick={() => void load()} className="inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold"><RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />Tải lại</button></div>
+      <div className="flex shrink-0 gap-2"><button disabled={busy} onClick={() => void snapshot()} className="inline-flex items-center gap-2 rounded-md bg-emerald-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40"><DatabaseBackup className="w-4 h-4" />Tạo bản sao lưu</button>
+      <button onClick={() => void load()} className="inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold"><RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />Tải lại</button></div></div>
 
     <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4" id="backup-restore-form">
       <div className="grid gap-4 md:grid-cols-[260px_1fr]">
@@ -79,10 +90,10 @@ export default function AdminBackup() {
       <div className="bg-white border border-slate-200 rounded-lg divide-y divide-slate-100">
         {groups.map((g) => <div key={g.items[0].id} className="p-4 flex flex-col md:flex-row md:items-center gap-3">
           <div className="flex-1 min-w-0"><p className="text-sm font-semibold">{fmt(g.time)} <span className="font-normal text-slate-500">· {g.email ?? '—'} · {g.items.length} thay đổi</span></p>
-            <p className="mt-1 text-xs text-slate-500 truncate">{g.items.slice(0, 4).map((v) => `${ACTION[v.action]} ${TABLES[v.table_name]}: ${label(v)}`).join(' | ')}{g.items.length > 4 ? ' …' : ''}</p></div>
-          <button onClick={() => { const first = g.items[g.items.length - 1]; setAt(toLocalInput(new Date(new Date(first.created_at).getTime() - 1000))); document.getElementById('backup-restore-form')?.scrollIntoView({ behavior: 'smooth' }); }} className="shrink-0 rounded-md border border-cyan-200 bg-cyan-50 px-3 py-1.5 text-xs font-bold text-cyan-700 hover:bg-cyan-100">Quay về trước lần này</button>
+            {g.items[0].action === 'SNAPSHOT' ? <p className="mt-1 text-xs font-semibold text-emerald-700">Bản sao lưu toàn bộ ({g.items.length} mục)</p> : <p className="mt-1 text-xs text-slate-500 truncate">{g.items.slice(0, 4).map((v) => `${ACTION[v.action]} ${TABLES[v.table_name]}: ${label(v)}`).join(' | ')}{g.items.length > 4 ? ' …' : ''}</p>}</div>
+          <button onClick={() => { const snap = g.items[0].action === 'SNAPSHOT'; const ref = snap ? g.items[0] : g.items[g.items.length - 1]; setAt(toLocalInput(new Date(new Date(ref.created_at).getTime() + (snap ? 1000 : -1000)))); document.getElementById('backup-restore-form')?.scrollIntoView({ behavior: 'smooth' }); }} className="shrink-0 rounded-md border border-cyan-200 bg-cyan-50 px-3 py-1.5 text-xs font-bold text-cyan-700 hover:bg-cyan-100">{g.items[0].action === 'SNAPSHOT' ? 'Quay về bản này' : 'Quay về trước lần này'}</button>
         </div>)}
-        {!groups.length && <p className="p-8 text-center text-sm text-slate-500">{loading ? 'Đang tải…' : 'Chưa có bản sao lưu nào. Bản sao lưu được tạo tự động từ lần lưu tiếp theo.'}</p>}
+        {!groups.length && <p className="p-8 text-center text-sm text-slate-500">{loading ? 'Đang tải…' : 'Chưa có bản sao lưu nào. Bấm “Tạo bản sao lưu” để lưu dữ liệu hiện tại; từ nay mỗi lần lưu cũng tự được sao lưu.'}</p>}
       </div></section>
   </div>;
 }
