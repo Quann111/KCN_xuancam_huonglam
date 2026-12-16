@@ -120,7 +120,7 @@ export default function AdminJobs() {
     setMessage('Đã xoá vị trí tuyển dụng.'); await loadJobs();
   };
 
-  return <section className="mt-10 border-t border-slate-300 pt-8">
+  return <section>
     <div className="mb-5 flex items-center justify-between"><div><h2 className="text-2xl font-bold">Quản lý tuyển dụng</h2><p className="mt-1 text-sm text-slate-500">{jobs.length} vị trí, sắp xếp theo thứ tự hiển thị</p></div></div>
     {message && <p className="mb-4 text-sm text-emerald-700">{message}</p>}{error && <p className="mb-4 text-sm text-red-600">{error}</p>}
     <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_420px]">

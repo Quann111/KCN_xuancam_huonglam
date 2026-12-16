@@ -20,7 +20,7 @@ const navItems = [
 
 
 export default function Header() {
-  const { language, setLanguage, t } = useLanguage();
+  const { language, setLanguage, t, img } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -87,7 +87,7 @@ export default function Header() {
       </div>
       <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-100 shadow-sm">
         <div className={`container mx-auto px-4 flex items-center justify-between gap-3 sm:gap-6 transition-all ${scrolled ? 'py-2' : 'py-4'}`}>
-          <Link to="/" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="flex items-center min-w-0 shrink cursor-pointer"><img src={`${import.meta.env.BASE_URL}image/LOGO4.png`} alt="D-Park Group" className={`w-auto max-w-full object-contain transition-all ${scrolled ? 'h-7 sm:h-8' : 'h-8 sm:h-10'}`} /></Link>
+          <Link to="/" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="flex items-center min-w-0 shrink cursor-pointer"><img src={img('logo', `${import.meta.env.BASE_URL}image/LOGO4.png`)} alt="D-Park Group" className={`w-auto max-w-full object-contain transition-all ${scrolled ? 'h-7 sm:h-8' : 'h-8 sm:h-10'}`} /></Link>
           <nav className="hidden xl:flex items-center gap-4 2xl:gap-5">
             {navItems.filter((item) => item.id !== 'tin-tuc').map((item) => <button key={item.id} onClick={() => goToSection(item.id)} className={`text-[11px] 2xl:text-xs font-bold tracking-wide whitespace-nowrap ${activeSection === item.id ? 'text-cyan-600' : 'text-slate-600 hover:text-cyan-600'}`}>{t.nav[item.name as keyof typeof t.nav]}</button>)}
             <button onClick={() => goToSection('tin-tuc')} className={`text-[11px] 2xl:text-xs font-bold tracking-wide whitespace-nowrap ${activeSection === 'tin-tuc' ? 'text-cyan-600' : 'text-slate-600 hover:text-cyan-600'}`}>{t.nav.tinTuc}</button>

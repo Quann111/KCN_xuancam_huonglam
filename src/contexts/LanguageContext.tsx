@@ -1,10 +1,14 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
+import { applyOverrides, fetchOverrides, readCachedOverrides, SiteOverrides } from '../lib/site-content';
 import { Language, translations, defaultLanguage, Translations } from '../translations';
 
 interface LanguageContextType {
   language: Language;
   setLanguage: (lang: Language) => void;
   t: Translations;
+  /** Image URL for a slot, falling back to the default in code. */
+  img: (key: string, fallback: string) => string;
+  refreshOverrides: () => Promise<void>;
 }
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
@@ -26,6 +30,12 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     return defaultLanguage;
   });
 
+  const [overrides, setOverrides] = useState<SiteOverrides>(() => (typeof window !== 'undefined' ? readCachedOverrides() : { content: {}, images: {} }));
+  const refreshOverrides = async () => { const next = await fetchOverrides(); if (next) setOverrides(next); };
+  useEffect(() => { void refreshOverrides(); }, []);
+  const t = useMemo(() => applyOverrides(translations[language], overrides.content[language]), [language, overrides]);
+  const img = (key: string, fallback: string) => overrides.images[key]?.url || fallback;
+
   const setLanguage = (lang: Language) => {
     setLanguageState(lang);
     if (typeof window !== 'undefined') {
@@ -44,7 +54,9 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const value: LanguageContextType = {
     language,
     setLanguage,
-    t: translations[language],
+    t,
+    img,
+    refreshOverrides,
   };
 
   return (

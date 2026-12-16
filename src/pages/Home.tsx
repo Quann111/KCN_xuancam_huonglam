@@ -36,7 +36,7 @@ const navItems = [
 ];
 
 export default function Home() {
-  const { language, setLanguage, t } = useLanguage();
+  const { language, setLanguage, t, img } = useLanguage();
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
@@ -181,7 +181,7 @@ export default function Home() {
           <AnimatePresence mode="wait">
             <motion.img
               key={currentSlide}
-              src={sliderImages[currentSlide]}
+              src={img(`home.slider.${currentSlide}`, sliderImages[currentSlide])}
               initial={{ opacity: 0, scale: 1.1 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0 }}
@@ -317,7 +317,7 @@ export default function Home() {
               className="relative"
             >
               <div className="rounded-[40px] overflow-hidden shadow-2xl">
-                <img src={`${import.meta.env.BASE_URL}image/AIComplex_1776166732689.avif`} alt="Tầm nhìn tổng quan KCN Xuân Cẩm Hương Lâm - Hạ tầng hiện đại" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                <img src={img('home.vision', `${import.meta.env.BASE_URL}image/AIComplex_1776166732689.avif`)} alt="Tầm nhìn tổng quan KCN Xuân Cẩm Hương Lâm - Hạ tầng hiện đại" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
               </div>
               <div className="absolute -bottom-6 -right-6 w-32 h-32 bg-cyan-500 rounded-3xl -z-10" />
             </motion.div>
@@ -338,7 +338,7 @@ export default function Home() {
                   className="relative z-10 rounded-[40px] overflow-hidden shadow-2xl border-8 border-white"
                 >
                   <img 
-                    src={`${import.meta.env.BASE_URL}image/AIComplex_1776167182236.avif`} 
+                    src={img('home.location', `${import.meta.env.BASE_URL}image/AIComplex_1776167182236.avif`)} 
                     alt="Vị trí chiến lược KCN Xuân Cẩm Hương Lâm - Kết nối vùng kinh tế Bắc Giang" 
                     className="w-full h-full object-cover"
                     referrerPolicy="no-referrer"
@@ -534,7 +534,7 @@ export default function Home() {
             >
               <div className="rounded-[40px] overflow-hidden shadow-2xl border-4 border-white/10">
                 <img 
-                  src={`${import.meta.env.BASE_URL}image/AIComplex_1777918636053.avif`} 
+                  src={img('home.planning', `${import.meta.env.BASE_URL}image/AIComplex_1777918636053.avif`)} 
                   alt="Quy hoạch chi tiết KCN Xuân Cẩm Hương Lâm - 102.85 ha" 
                   className="w-full h-full object-cover"
                   referrerPolicy="no-referrer"
@@ -688,7 +688,7 @@ export default function Home() {
             >
               <div className="relative">
                 <div className="rounded-[40px] overflow-hidden shadow-2xl">
-                  <img src={`${import.meta.env.BASE_URL}image/AIComplex_1776166944793.avif`} alt="Tiện ích KCN Xuân Cẩm Hương Lâm - Y tế, Giáo dục, Thương mại, Thể thao" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                  <img src={img('home.amenities', `${import.meta.env.BASE_URL}image/AIComplex_1776166944793.avif`)} alt="Tiện ích KCN Xuân Cẩm Hương Lâm - Y tế, Giáo dục, Thương mại, Thể thao" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                 </div>
                 <div className="absolute -top-6 -left-6 w-24 h-24 bg-cyan-500 rounded-full blur-2xl opacity-20" />
               </div>
@@ -998,7 +998,7 @@ export default function Home() {
           <div className="space-y-6">
             <Link to="/" className="flex items-center">
               <img 
-                src={`${import.meta.env.BASE_URL}image/LOGO4.png`} 
+                src={img('logo', `${import.meta.env.BASE_URL}image/LOGO4.png`)} 
                 alt="D-Park Group Logo" 
                 className="h-14 md:h-16 lg:h-20 w-auto object-contain transition-transform hover:scale-105 brightness-110" 
               />
