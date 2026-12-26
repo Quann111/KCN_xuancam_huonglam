@@ -1,0 +1,81 @@
+{
+  "_calendar-days-DWgE7B-a.js": {
+    "file": "assets/calendar-days-DWgE7B-a.js",
+    "name": "calendar-days",
+    "imports": [
+      "index.html"
+    ]
+  },
+  "_chevron-left-DOOH3-X2.js": {
+    "file": "assets/chevron-left-DOOH3-X2.js",
+    "name": "chevron-left",
+    "imports": [
+      "index.html"
+    ]
+  },
+  "_eye-CgWcbwj9.js": {
+    "file": "assets/eye-CgWcbwj9.js",
+    "name": "eye",
+    "imports": [
+      "index.html"
+    ]
+  },
+  "index.html": {
+    "file": "assets/index-BwNT_Fw2.js",
+    "name": "index",
+    "src": "index.html",
+    "isEntry": true,
+    "dynamicImports": [
+      "src/pages/NewsList.tsx",
+      "src/pages/NewsDetail.tsx",
+      "src/pages/AdminNews.tsx",
+      "src/pages/AdminNewsPreview.tsx"
+    ],
+    "css": [
+      "assets/index-COnTsEh6.css"
+    ]
+  },
+  "src/pages/AdminNews.tsx": {
+    "file": "assets/AdminNews-DF6I1d1b.js",
+    "name": "AdminNews",
+    "src": "src/pages/AdminNews.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_eye-CgWcbwj9.js"
+    ]
+  },
+  "src/pages/AdminNewsPreview.tsx": {
+    "file": "assets/AdminNewsPreview-BkJq1AfS.js",
+    "name": "AdminNewsPreview",
+    "src": "src/pages/AdminNewsPreview.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_eye-CgWcbwj9.js",
+      "_chevron-left-DOOH3-X2.js",
+      "_calendar-days-DWgE7B-a.js"
+    ]
+  },
+  "src/pages/NewsDetail.tsx": {
+    "file": "assets/NewsDetail-qt9oa7nQ.js",
+    "name": "NewsDetail",
+    "src": "src/pages/NewsDetail.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_chevron-left-DOOH3-X2.js",
+      "_calendar-days-DWgE7B-a.js"
+    ]
+  },
+  "src/pages/NewsList.tsx": {
+    "file": "assets/NewsList-DcTLRhjY.js",
+    "name": "NewsList",
+    "src": "src/pages/NewsList.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_calendar-days-DWgE7B-a.js"
+    ]
+  }
+}
